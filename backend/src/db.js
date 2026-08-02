@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hashPassword } from './auth.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = join(__dirname, '..', 'data');
@@ -116,7 +117,28 @@ CREATE TABLE IF NOT EXISTS fotos_evidencia (
   updated_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_fotos_proyecto ON fotos_evidencia(proyecto_id);
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id            TEXT PRIMARY KEY,
+  usuario       TEXT NOT NULL UNIQUE,
+  nombre        TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  rol           TEXT NOT NULL DEFAULT 'operario' CHECK (rol IN ('operario','admin')),
+  activo        INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL
+);
 `);
+
+// Seed de usuarios: admin/admin123 SOLO para el primer arranque.
+// Cambiarla antes de exponer a internet: node scripts/usuario.mjs password admin
+const hayUsuarios = db.prepare('SELECT COUNT(*) AS n FROM usuarios').get();
+if (hayUsuarios.n === 0) {
+  db.prepare(`
+    INSERT INTO usuarios (id, usuario, nombre, password_hash, rol, activo, created_at)
+    VALUES (?, 'admin', 'Administrador', ?, 'admin', 1, ?)
+  `).run(crypto.randomUUID(), hashPassword('admin123'), new Date().toISOString());
+  console.warn('⚠ Usuario inicial creado: admin / admin123 — CAMBIAR LA CONTRASEÑA (node scripts/usuario.mjs password admin)');
+}
 
 // Seed: un contrato de ejemplo para que la app no arranque vacía.
 const hayContratos = db.prepare('SELECT COUNT(*) AS n FROM contratos').get();

@@ -23,6 +23,7 @@ export default function SyncBadge() {
 
   const texto =
     estado === 'sincronizando' ? 'Sincronizando…'
+    : estado === 'sesion_vencida' ? '🔒 Sesión vencida'
     : estado === 'sin_red' ? `⚠ Sin señal · ${pendientes} pend.`
     : estado === 'error' ? `⚠ Error · ${pendientes} pend.`
     : rechazados > 0 ? `⚠ ${rechazados} rechazados`
@@ -33,7 +34,8 @@ export default function SyncBadge() {
   const clase = [
     'chip-sync',
     estado === 'sincronizando' ? 'girando'
-      : estado === 'sin_red' || estado === 'error' || rechazados > 0 ? 'sin-red'
+      : estado === 'sin_red' || estado === 'error' || estado === 'sesion_vencida' || rechazados > 0
+        ? 'sin-red'
       : pendientes > 0 || driftMs > 0 ? 'pendientes'
       : '',
   ].join(' ').trim();

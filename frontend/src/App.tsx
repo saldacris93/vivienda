@@ -1,16 +1,51 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
 import SyncBadge from './components/SyncBadge';
+import LoginPage from './components/LoginPage';
 import ContratosPage from './pages/ContratosPage';
 import ContratoPage from './pages/ContratoPage';
 import ProyectoPage from './pages/ProyectoPage';
+import { getSesion, cerrarSesion, type Sesion } from './lib/auth';
+import { onSyncEstado, sincronizar } from './lib/sync';
 
 export default function App() {
+  const [sesion, setSesion] = useState<Sesion | null>(getSesion());
+  const [vencida, setVencida] = useState(false);
+
+  useEffect(
+    () =>
+      onSyncEstado((estado) => {
+        if (estado === 'sesion_vencida') setVencida(true);
+      }),
+    []
+  );
+
+  function salir() {
+    if (!confirm('¿Cerrar sesión? Los datos ya sincronizados quedan en el servidor.')) return;
+    cerrarSesion();
+    setSesion(null);
+  }
+
+  if (!sesion) {
+    return (
+      <LoginPage
+        onLogin={(s) => {
+          setSesion(s);
+          void sincronizar();
+        }}
+      />
+    );
+  }
+
   return (
     <>
       <header className="barra">
         <Link to="/">🏠 Vivienda</Link>
         <span className="titulo" />
         <SyncBadge />
+        <button className="chip-sync" onClick={salir} title={`${sesion.nombre} — cerrar sesión`}>
+          ⎋ {sesion.usuario}
+        </button>
       </header>
       <main>
         <Routes>
@@ -19,6 +54,17 @@ export default function App() {
           <Route path="/proyectos/:proyectoId" element={<ProyectoPage />} />
         </Routes>
       </main>
+      {vencida && (
+        <LoginPage
+          superpuesta
+          onLogin={(s) => {
+            setSesion(s);
+            setVencida(false);
+            void sincronizar();
+          }}
+          onSeguirOffline={() => setVencida(false)}
+        />
+      )}
     </>
   );
 }

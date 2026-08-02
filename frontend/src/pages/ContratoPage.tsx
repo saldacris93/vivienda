@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ahora, nuevoId, guardarYEncolar, type Proyecto } from '../db';
 import { getDeviceId } from '../lib/device';
+import { getSesion } from '../lib/auth';
 import { sincronizar } from '../lib/sync';
 
 export default function ContratoPage() {
@@ -96,7 +97,7 @@ function FormProyecto({ contratoId, onListo }: { contratoId: string; onListo: ()
       tipo_mejora: String(f.get('tipo_mejora') ?? '').trim() || null,
       estado: 'registrado',
       fecha_entrega: null,
-      created_by: null,
+      created_by: getSesion()?.uid ?? null,
       device_id: getDeviceId(),
       created_at: ts,
       updated_at: ts,

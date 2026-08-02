@@ -6,6 +6,7 @@ import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { db, FOTOS_DIR } from './db.js';
 import { procesarSync } from './sync.js';
+import { firmarToken, verificarPassword, requiereAuth } from './auth.js';
 
 const app = new Hono();
 app.use('*', cors());
@@ -19,6 +20,29 @@ app.get('/api/salud', (c) =>
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const limite = (maxSize) =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: 'payload demasiado grande' }, 413) });
+
+// ─── Autenticación ───
+app.post('/api/login', limite(16 * 1024), async (c) => {
+  const { usuario, password } = await c.req.json().catch(() => ({}));
+  if (!usuario || !password) {
+    return c.json({ error: 'usuario y contraseña requeridos' }, 400);
+  }
+  const u = db
+    .prepare('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1')
+    .get(String(usuario).trim().toLowerCase());
+  if (!u || !verificarPassword(String(password), u.password_hash)) {
+    // Pausa fija: encarece la fuerza bruta sin castigar al usuario legítimo.
+    await new Promise((r) => setTimeout(r, 400));
+    return c.json({ error: 'usuario o contraseña incorrectos' }, 401);
+  }
+  const token = firmarToken({ uid: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol });
+  return c.json({ token, uid: u.id, usuario: u.usuario, nombre: u.nombre, rol: u.rol });
+});
+
+// Todo lo demás de la API exige sesión válida (menos /api/salud y /api/login).
+app.use('/api/sync', requiereAuth);
+app.use('/api/fotos/*', requiereAuth);
+app.use('/api/resumen', requiereAuth);
 
 // ─── Sincronización por lotes (idempotente) ───
 app.post('/api/sync', limite(10 * 1024 * 1024), async (c) => {

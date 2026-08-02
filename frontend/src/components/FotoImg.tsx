@@ -12,7 +12,7 @@ export default function FotoImg({ fotoId, proyectoId }: { fotoId: string; proyec
     let objectUrl: string | null = null;
     let vivo = true;
     urlDeFoto(fotoId, proyectoId).then((u) => {
-      if (!vivo) return;
+      if (!vivo || !u) return;
       if (u.startsWith('blob:')) objectUrl = u;
       setUrl(u);
     });

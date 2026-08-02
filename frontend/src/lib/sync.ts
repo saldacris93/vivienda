@@ -2,6 +2,7 @@
 // Datos estructurados primero (pesan KB), fotos después (pesan cientos de KB).
 import { db, type TablaSync, type OutboxItem } from '../db';
 import { apiUrl } from './api';
+import { encabezadosAuth, getSesion } from './auth';
 
 const TABLA_LOCAL: Record<TablaSync, () => any> = {
   contratos: () => db.contratos,
@@ -14,7 +15,8 @@ const TABLA_LOCAL: Record<TablaSync, () => any> = {
 
 const DRIFT_MAX_MS = 5 * 60 * 1000; // desfase de reloj tolerado antes de avisar
 
-export type EstadoSync = 'inactivo' | 'sincronizando' | 'error' | 'sin_red';
+export type EstadoSync =
+  | 'inactivo' | 'sincronizando' | 'error' | 'sin_red' | 'sesion_vencida';
 type Oyente = (estado: EstadoSync, mensaje?: string) => void;
 const oyentes = new Set<Oyente>();
 let estadoActual: EstadoSync = 'inactivo';
@@ -37,6 +39,7 @@ let sincronizando = false;
 /** Sincroniza datos estructurados y luego la cola de fotos. Seguro de reintentar. */
 export async function sincronizar(): Promise<void> {
   if (sincronizando) return;
+  if (!getSesion()) return; // sin sesión no hay contra quién sincronizar
   if (!navigator.onLine) {
     emitir('sin_red');
     return;
@@ -48,7 +51,10 @@ export async function sincronizar(): Promise<void> {
     await syncFotos();
     emitir('inactivo');
   } catch (err: any) {
-    emitir('error', err?.message ?? 'error de red');
+    // Token vencido/inválido: los datos locales quedan intactos y en cola;
+    // solo hay que volver a iniciar sesión cuando haya señal.
+    if (err?.message === 'sesion_vencida') emitir('sesion_vencida');
+    else emitir('error', err?.message ?? 'error de red');
   } finally {
     sincronizando = false;
   }
@@ -79,9 +85,10 @@ async function syncDatos() {
 
   const res = await fetch(apiUrl('/api/sync'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...encabezadosAuth() },
     body: JSON.stringify({ cambios, last_pulled_at: lastPulled }),
   });
+  if (res.status === 401) throw new Error('sesion_vencida');
   if (!res.ok) throw new Error(`sync HTTP ${res.status}`);
   const data = await res.json();
 
@@ -162,9 +169,10 @@ async function syncFotos() {
     // Clave determinística: reintentar sobrescribe, nunca duplica.
     const res = await fetch(apiUrl(`/api/fotos/${f.proyecto_id}/${f.foto_id}`), {
       method: 'PUT',
-      headers: { 'Content-Type': 'image/webp' },
+      headers: { 'Content-Type': 'image/webp', ...encabezadosAuth() },
       body: f.blob,
     });
+    if (res.status === 401) throw new Error('sesion_vencida');
     if (!res.ok) throw new Error(`subida de foto HTTP ${res.status}`);
     // Ya está en el servidor: liberar el almacenamiento local del dispositivo.
     // urlDeFoto() hace fallback automático a /api/fotos/… cuando no hay blob.

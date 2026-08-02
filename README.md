@@ -50,6 +50,27 @@ Para producción del frontend: `npm run build` genera `frontend/dist/` con el Se
 - **GPS sin internet**: la captura usa el chip GPS del teléfono (satelital). Se guarda historial: la captura original y cada ajuste manual del marcador en el mapa (Leaflet + OpenStreetMap, sin API de pago). Los tiles de zonas visitadas quedan cacheados.
 - **Fotos económicas**: se comprimen en el navegador a WebP (~250 KB máx., 1600 px) antes de guardarse; se suben en cola después de los datos estructurados.
 
+## Usuarios y seguridad
+
+La API exige sesión: cada operario entra con usuario y contraseña **una sola vez con internet** y recibe un token de 30 días; después la app trabaja offline sin pedir la clave. Si el token vence, los datos locales quedan intactos y solo se pide reingresar cuando haya señal.
+
+- Primer arranque: se crea el usuario **admin / admin123** — ⚠ **cambiar la contraseña antes de exponer a internet**:
+
+```bash
+cd backend
+node scripts/usuario.mjs password admin
+```
+
+- Crear operarios (genera contraseña aleatoria y la muestra una vez):
+
+```bash
+node scripts/usuario.mjs crear jperez "Juan Pérez"
+```
+
+- Otras acciones: `node scripts/usuario.mjs listar | desactivar <usuario>`.
+
+Las contraseñas se guardan con scrypt (sal aleatoria) y los tokens van firmados con HMAC-SHA256 (secreto autogenerado en `backend/data/secret.key` o variable `TOKEN_SECRET`).
+
 ## Despliegue gratuito (GitHub Pages + Render)
 
 La PWA se publica sola en GitHub Pages con cada push a `main` ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)):

@@ -6,6 +6,7 @@ import {
   type Proyecto, type Propietario, type Avance, type EstadoProyecto,
 } from '../db';
 import { getDeviceId } from '../lib/device';
+import { getSesion } from '../lib/auth';
 import { sincronizar } from '../lib/sync';
 import { capturarPosicion, guardarCapturaGPS, guardarAjusteManual } from '../lib/geo';
 import { registrarFoto } from '../lib/fotos';
@@ -246,7 +247,7 @@ function TabBitacora({ proyectoId }: { proyectoId: string }) {
         descripcion: String(f.get('descripcion')).trim(),
         porcentaje_avance: f.get('porcentaje') ? Number(f.get('porcentaje')) : null,
         actividad: String(f.get('actividad') ?? '').trim() || null,
-        registrado_por: null,
+        registrado_por: getSesion()?.uid ?? null,
         device_id: getDeviceId(),
         capturado_at: ts,
         created_at: ts,
