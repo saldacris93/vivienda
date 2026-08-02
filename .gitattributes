@@ -1,0 +1,4 @@
+# Los scripts que se ejecutan en Linux DEBEN mantener finales de línea LF
+# aunque el repositorio se trabaje en Windows (CRLF rompe bash).
+*.sh text eol=lf
+* text=auto

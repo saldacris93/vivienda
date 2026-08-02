@@ -29,7 +29,7 @@ scp $paquete "${Servidor}:/tmp/vivienda-deploy.tar.gz"
 if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida (¿SSH configurado?)' }
 
 Write-Host '── [4/4] Instalando y reiniciando ──' -ForegroundColor Green
-ssh $Servidor @'
+$comandoRemoto = @'
 set -e
 mkdir -p /opt/vivienda/deploy-tmp
 tar xzf /tmp/vivienda-deploy.tar.gz -C /opt/vivienda/deploy-tmp
@@ -48,6 +48,8 @@ chown -R vivienda:vivienda /opt/vivienda
 systemctl restart vivienda-api
 systemctl --no-pager --lines=5 status vivienda-api
 '@
+# Quitar retornos de carro de Windows: bash en el VPS solo entiende LF.
+ssh $Servidor ($comandoRemoto -replace "`r", '')
 if ($LASTEXITCODE -ne 0) { throw 'Fallo el despliegue remoto' }
 
 Write-Host ''
