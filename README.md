@@ -1,0 +1,81 @@
+# PWA de Mejoramiento de Vivienda
+
+Aplicación web progresiva **offline-first** para gestionar proyectos de mejoramiento de vivienda en campo: contratos, viviendas, propietarios, ubicación GPS, bitácora de avances con fotos y entregas.
+
+La propuesta técnica completa está en [PROPUESTA_TECNICA.md](PROPUESTA_TECNICA.md).
+
+## Estructura
+
+```
+backend/    API Node.js (Hono) + SQLite (desarrollo) — puerto 8787
+  schema.postgres.sql   DDL para producción (PostgreSQL/Supabase)
+  data/                 base de datos SQLite y fotos subidas (se crea sola)
+frontend/   PWA React + Vite + TypeScript — puerto 5173
+```
+
+## Cómo ejecutar (desarrollo)
+
+Requisitos: Node.js 22+ (probado con 24).
+
+```bash
+# Terminal 1 — API
+cd backend
+npm install
+npm start
+```
+
+```bash
+# Terminal 2 — PWA
+cd frontend
+npm install
+npm run dev
+```
+
+Abrir http://localhost:5173. El dev server proxya `/api` hacia el backend (puerto 8787). Si el puerto 5173 está ocupado, Vite acepta otro vía la variable `PORT`.
+
+Pruebas del motor de sincronización (idempotencia, last-write-wins, FKs, rechazos, ubicación vigente, pull incremental):
+
+```bash
+cd backend
+npm test
+```
+
+Para producción del frontend: `npm run build` genera `frontend/dist/` con el Service Worker (la PWA instalable con soporte offline completo). Nota: el Service Worker solo se activa en el build, no en `npm run dev`.
+
+## Qué hace
+
+- **Offline-first**: todo se guarda primero en IndexedDB (Dexie). El indicador de la barra superior muestra los cambios pendientes; al recuperar señal se sincronizan solos (o al tocarlo).
+- **Sin duplicados**: los UUID se generan en el dispositivo y el servidor hace upserts idempotentes (`ON CONFLICT (id) DO UPDATE ... WHERE excluded.updated_at > actual`). Reintentar jamás duplica. Si editas un registro mientras un lote está en vuelo, la edición se conserva en cola y viaja en el siguiente ciclo.
+- **Nada se pierde en silencio**: los cambios que el servidor rechaza (código duplicado, referencias rotas) quedan registrados y el indicador muestra "N rechazados"; también avisa si el reloj del dispositivo está desfasado más de 5 minutos respecto al servidor.
+- **GPS sin internet**: la captura usa el chip GPS del teléfono (satelital). Se guarda historial: la captura original y cada ajuste manual del marcador en el mapa (Leaflet + OpenStreetMap, sin API de pago). Los tiles de zonas visitadas quedan cacheados.
+- **Fotos económicas**: se comprimen en el navegador a WebP (~250 KB máx., 1600 px) antes de guardarse; se suben en cola después de los datos estructurados.
+
+## Despliegue gratuito (GitHub Pages + Render)
+
+La PWA se publica sola en GitHub Pages con cada push a `main` ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)):
+
+1. Crear el repositorio en GitHub (público, requerido para Pages gratis) y hacer push.
+2. En el repo: **Settings → Pages → Source: GitHub Actions**.
+3. Backend en [Render.com](https://render.com): **New → Blueprint**, conectar el repo (detecta [render.yaml](render.yaml)) — o New → Web Service con raíz `backend/`.
+4. En el repo: **Settings → Secrets and variables → Actions → Variables**, crear `API_URL` con la URL de Render (ej. `https://vivienda-api.onrender.com`) y relanzar el workflow.
+
+La app queda en `https://<usuario>.github.io/<repo>/`, instalable en el teléfono y **funcional offline** (HTTPS activa el Service Worker, la cámara y el GPS en móviles).
+
+> ⚠️ **Render free tiene disco efímero**: la base SQLite y las fotos se pierden al redesplegar o reiniciar el servicio. Sirve para pilotos y demos. Para datos reales, migrar a PostgreSQL (Supabase) + almacenamiento de objetos — ver la tabla siguiente.
+
+## Paso a producción (bajo costo)
+
+| Pieza | Desarrollo (este repo) | Producción |
+|---|---|---|
+| Base de datos | SQLite (`backend/data/`) | PostgreSQL con `backend/schema.postgres.sql` (Supabase free tier o VPS) |
+| Fotos | Disco local (`backend/data/fotos/`) | Cloudflare R2 con URLs prefirmadas |
+| Hosting PWA | `npm run dev` | Cloudflare Pages (gratis) sirviendo `frontend/dist/` |
+| API | `npm start` local | El mismo código Hono en un VPS ($5/mes) o adaptado a Supabase Edge Functions |
+
+## Pendientes conocidos (fuera del MVP)
+
+- Autenticación de operarios (JWT o Supabase Auth) — hoy la API es abierta.
+- Adaptador PostgreSQL del backend (el SQL ya es compatible en un ~95%).
+- Subida a R2 real con URLs prefirmadas (hoy las fotos van al disco del backend).
+- Panel de supervisión (mapa general de proyectos, informes por contrato, export a Excel).
+- Pre-descarga de tiles del municipio para zonas nunca visitadas (plugin leaflet.offline).

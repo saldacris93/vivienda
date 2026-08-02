@@ -1,0 +1,19 @@
+# Blueprint de Render.com: al conectar el repo, Render detecta este archivo y
+# crea el servicio del backend automáticamente (plan gratuito).
+#
+# ADVERTENCIA (plan free): el disco es EFÍMERO. La base SQLite y las fotos se
+# pierden en cada redespliegue o reinicio del servicio. Suficiente para pruebas;
+# para datos reales usar PostgreSQL (Supabase) + almacenamiento de objetos, o
+# un servidor propio. Ver README.md → "Paso a producción".
+services:
+  - type: web
+    name: vivienda-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_VERSION
+        value: '22'

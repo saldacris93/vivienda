@@ -1,0 +1,16 @@
+{
+  "name": "vivienda-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API de sincronización para la PWA de Mejoramiento de Vivienda",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "hono": "^4.6.14"
+  }
+}
