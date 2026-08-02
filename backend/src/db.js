@@ -129,15 +129,19 @@ CREATE TABLE IF NOT EXISTS usuarios (
 );
 `);
 
-// Seed de usuarios: admin/admin123 SOLO para el primer arranque.
-// Cambiarla antes de exponer a internet: node scripts/usuario.mjs password admin
+// Seed de usuarios en el primer arranque. En hosting (Render) la contraseña
+// viene de la variable ADMIN_PASSWORD; en desarrollo local es admin123 y debe
+// cambiarse antes de exponer: node scripts/usuario.mjs password admin
 const hayUsuarios = db.prepare('SELECT COUNT(*) AS n FROM usuarios').get();
 if (hayUsuarios.n === 0) {
+  const claveInicial = process.env.ADMIN_PASSWORD ?? 'admin123';
   db.prepare(`
     INSERT INTO usuarios (id, usuario, nombre, password_hash, rol, activo, created_at)
     VALUES (?, 'admin', 'Administrador', ?, 'admin', 1, ?)
-  `).run(crypto.randomUUID(), hashPassword('admin123'), new Date().toISOString());
-  console.warn('⚠ Usuario inicial creado: admin / admin123 — CAMBIAR LA CONTRASEÑA (node scripts/usuario.mjs password admin)');
+  `).run(crypto.randomUUID(), hashPassword(claveInicial), new Date().toISOString());
+  if (!process.env.ADMIN_PASSWORD) {
+    console.warn('⚠ Usuario inicial: admin / admin123 — CAMBIAR LA CONTRASEÑA (node scripts/usuario.mjs password admin)');
+  }
 }
 
 // Seed: un contrato de ejemplo para que la app no arranque vacía.

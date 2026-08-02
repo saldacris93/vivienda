@@ -17,3 +17,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: '22'
+      # Secreto de tokens estable entre reinicios (el disco es efímero):
+      # sin esto, cada reinicio invalidaría la sesión de todos los operarios.
+      - key: TOKEN_SECRET
+        generateValue: true
+      # Contraseña inicial del usuario admin, generada por Render:
+      # verla en el dashboard → Environment → ADMIN_PASSWORD.
+      - key: ADMIN_PASSWORD
+        generateValue: true
