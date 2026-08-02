@@ -71,7 +71,37 @@ node scripts/usuario.mjs crear jperez "Juan Pérez"
 
 Las contraseñas se guardan con scrypt (sal aleatoria) y los tokens van firmados con HMAC-SHA256 (secreto autogenerado en `backend/data/secret.key` o variable `TOKEN_SECRET`).
 
-## Despliegue gratuito (GitHub Pages + Render)
+## Despliegue en VPS propio (Hostinger) — RECOMENDADO
+
+Todo (PWA + API + base de datos + fotos) queda en un solo servidor bajo tu dominio, con HTTPS automático y respaldo nocturno. Destino: `https://vivienda.construccionesgyd.co`.
+
+**Una sola vez:**
+
+1. Comprar el VPS (KVM 1 basta) con **Ubuntu 24.04**. Anotar la IP.
+2. En el DNS del dominio (hPanel → Dominios → DNS): crear registro **A** con nombre `vivienda` apuntando a la IP del VPS.
+3. Subir y ejecutar el instalador (desde PowerShell en este proyecto):
+
+```bash
+scp deploy/instalar-servidor.sh root@IP_DEL_VPS:/tmp/ ; ssh root@IP_DEL_VPS "bash /tmp/instalar-servidor.sh vivienda.construccionesgyd.co"
+```
+
+Eso instala Node 22, Caddy (HTTPS solo con Let's Encrypt), firewall, el servicio `vivienda-api` (arranca solo tras reinicios) y el respaldo nocturno (2:30 am, conserva 14 días en `/opt/vivienda/respaldos`).
+
+**Cada vez que quieras publicar cambios:**
+
+```bash
+powershell -File deploy/desplegar.ps1 -Servidor root@IP_DEL_VPS
+```
+
+**Después del primer despliegue** (en `ssh root@IP_DEL_VPS`):
+
+```bash
+cd /opt/vivienda/backend && sudo -u vivienda node scripts/usuario.mjs password admin && sudo -u vivienda node scripts/usuario.mjs crear jperez "Juan Pérez"
+```
+
+Como frontend y API comparten dominio, no se necesita `VITE_API_URL` ni CORS especial.
+
+## Despliegue alternativo gratuito (GitHub Pages + Render)
 
 La PWA se publica sola en GitHub Pages con cada push a `main` ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)):
 
