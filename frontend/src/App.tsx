@@ -5,6 +5,7 @@ import LoginPage from './components/LoginPage';
 import ContratosPage from './pages/ContratosPage';
 import ContratoPage from './pages/ContratoPage';
 import ProyectoPage from './pages/ProyectoPage';
+import UsuariosPage from './pages/UsuariosPage';
 import { getSesion, cerrarSesion, type Sesion } from './lib/auth';
 import { onSyncEstado, sincronizar } from './lib/sync';
 
@@ -43,6 +44,11 @@ export default function App() {
         <Link to="/">🏠 Vivienda</Link>
         <span className="titulo" />
         <SyncBadge />
+        {sesion.rol === 'admin' && (
+          <Link to="/usuarios" className="chip-sync" title="Gestión de usuarios">
+            👥
+          </Link>
+        )}
         <button className="chip-sync" onClick={salir} title={`${sesion.nombre} — cerrar sesión`}>
           ⎋ {sesion.usuario}
         </button>
@@ -52,6 +58,7 @@ export default function App() {
           <Route path="/" element={<ContratosPage />} />
           <Route path="/contratos/:contratoId" element={<ContratoPage />} />
           <Route path="/proyectos/:proyectoId" element={<ProyectoPage />} />
+          <Route path="/usuarios" element={<UsuariosPage />} />
         </Routes>
       </main>
       {vencida && (
