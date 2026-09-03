@@ -113,19 +113,27 @@ La PWA se publica sola en GitHub Pages con cada push a `main` ([.github/workflow
 
 La app queda en `https://<usuario>.github.io/<repo>/`, instalable en el teléfono y **funcional offline** (HTTPS activa el Service Worker, la cámara y el GPS en móviles).
 
-> ⚠️ **Render free tiene disco efímero**: la base SQLite y las fotos se pierden al redesplegar o reiniciar el servicio. Sirve para pilotos y demos. Para datos reales, migrar a PostgreSQL (Supabase) + almacenamiento de objetos — ver la tabla siguiente.
+> ⚠️ **Render free tiene disco efímero**: sin configurar nada más, la base SQLite y las fotos se pierden al redesplegar o reiniciar. La sección siguiente lo resuelve gratis.
 
-## Paso a producción (bajo costo)
+## Paso a producción gratis y persistente
 
-| Pieza | Desarrollo (este repo) | Producción |
+El backend soporta dos motores sin cambiar código: **SQLite** (por defecto, disco local) y **PostgreSQL** (variable `DATABASE_URL`). Las fotos van al disco local o a **Cloudflare R2** (variables `R2_*`). Con las variables configuradas, nada se pierde aunque Render reinicie o redespliegue:
+
+| Pieza | Servicio gratis | Se configura con |
 |---|---|---|
-| Base de datos | SQLite (`backend/data/`) | PostgreSQL con `backend/schema.postgres.sql` (Supabase free tier o VPS) |
-| Fotos | Disco local (`backend/data/fotos/`) | Cloudflare R2 con URLs prefirmadas |
-| Hosting PWA | `npm run dev` | Cloudflare Pages (gratis) sirviendo `frontend/dist/` |
-| API | `npm start` local | El mismo código Hono en un VPS ($5/mes) o adaptado a Supabase Edge Functions |
+| PWA | GitHub Pages (workflow incluido) | — ya está |
+| API | Render free | — ya está |
+| Base de datos | [Neon](https://neon.tech) o [Supabase](https://supabase.com) | `DATABASE_URL` |
+| Fotos | [Cloudflare R2](https://developers.cloudflare.com/r2/) (10 GB) | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` |
+
+**1. Base de datos (5 min):** crear cuenta en Neon (recomendado: se pausa sola y despierta sola) → New Project → copiar la **connection string** (`postgresql://usuario:clave@host/db?sslmode=require`). En Render → tu servicio → **Environment** → agregar `DATABASE_URL` con ese valor. Al reiniciar, el backend crea las tablas y el usuario admin solo (la clave sigue siendo la de `ADMIN_PASSWORD`).
+
+**2. Fotos (10 min):** en el dashboard de Cloudflare → **R2** → crear bucket (ej. `vivienda-fotos`) → **Manage R2 API Tokens** → crear token con permiso *Object Read & Write* sobre ese bucket. Copiar en Render las 4 variables: `R2_ACCOUNT_ID` (está en la URL del dashboard), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`. El navegador nunca habla con R2 (el backend firma y reenvía), así que no hay que configurar CORS.
+
+**3. Verificar:** entrar a la app, sincronizar, subir una foto y luego en Render → **Manual Deploy → Restart**: los datos y las fotos deben seguir ahí.
+
+> Nota: las pruebas (`npm test`) validan el dialecto PostgreSQL con un Postgres embebido (PGlite), además de SQLite — 25 pruebas en total.
 
 ## Pendientes conocidos (fuera del MVP)
 
-- Adaptador PostgreSQL del backend (el SQL ya es compatible en un ~95%).
-- Subida a R2 real con URLs prefirmadas (hoy las fotos van al disco del backend).
 - Pre-descarga de tiles del municipio para zonas nunca visitadas (plugin leaflet.offline).

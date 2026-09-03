@@ -1,6 +1,9 @@
 // Lógica de sincronización: upserts idempotentes por UUID con last-write-wins.
 // El cliente genera los UUID, por lo que reintentar un lote jamás duplica filas.
-import { db } from './db.js';
+// Funciona igual en SQLite y PostgreSQL (ver basedatos.js); cada fila se aplica
+// bajo un SAVEPOINT para que un rechazo (FK rota, UNIQUE…) no tumbe el lote —
+// en Postgres un error aborta la transacción entera si no se aísla así.
+import { q, transaccion } from './basedatos.js';
 
 // Columnas sincronizables por tabla (id siempre primero).
 const TABLAS = {
@@ -37,18 +40,18 @@ const ORDEN = [
   'ubicaciones_gps', 'avances_obra', 'fotos_evidencia',
 ];
 
-const upsertStmts = {};
+const SQL_UPSERT = {};
 for (const [tabla, cols] of Object.entries(TABLAS)) {
   const sets = cols
     .filter((c) => c !== 'id' && c !== 'created_at')
     .map((c) => `${c} = excluded.${c}`)
     .join(', ');
-  upsertStmts[tabla] = db.prepare(`
+  SQL_UPSERT[tabla] = `
     INSERT INTO ${tabla} (${cols.join(', ')})
     VALUES (${cols.map(() => '?').join(', ')})
     ON CONFLICT(id) DO UPDATE SET ${sets}
     WHERE excluded.updated_at > ${tabla}.updated_at
-  `);
+  `;
 }
 
 const normalizar = (tabla, fila) =>
@@ -59,30 +62,27 @@ const normalizar = (tabla, fila) =>
     return v;
   });
 
-function recalcularUbicacionActual(proyectoIds) {
-  // Una sola ubicación vigente por proyecto: la de captura más reciente.
-  const stmt = db.prepare(`
-    UPDATE ubicaciones_gps SET es_actual = CASE WHEN id = (
-      SELECT id FROM ubicaciones_gps u2
-      WHERE u2.proyecto_id = ubicaciones_gps.proyecto_id
-      ORDER BY u2.capturado_at DESC, u2.id DESC LIMIT 1
-    ) THEN 1 ELSE 0 END
-    WHERE proyecto_id = ?
-  `);
-  for (const pid of proyectoIds) stmt.run(pid);
-}
+// Una sola ubicación vigente por proyecto: la de captura más reciente.
+// (TRUE/FALSE en vez de 1/0 para que el CASE asigne bien al BOOLEAN de Postgres.)
+const SQL_UBICACION_ACTUAL = `
+  UPDATE ubicaciones_gps SET es_actual = CASE WHEN id = (
+    SELECT id FROM ubicaciones_gps u2
+    WHERE u2.proyecto_id = ubicaciones_gps.proyecto_id
+    ORDER BY u2.capturado_at DESC, u2.id DESC LIMIT 1
+  ) THEN TRUE ELSE FALSE END
+  WHERE proyecto_id = ?
+`;
 
 /**
  * Aplica un lote de cambios del cliente y devuelve los cambios del servidor
  * posteriores a last_pulled_at. Todo dentro de una transacción.
  */
-export function procesarSync({ cambios = {}, last_pulled_at = null }) {
+export async function procesarSync({ cambios = {}, last_pulled_at = null }) {
   const serverTime = new Date().toISOString();
   const aplicados = {};
   const rechazados = [];
 
-  db.exec('BEGIN');
-  try {
+  await transaccion(async (tx) => {
     const proyectosConUbicacionNueva = new Set();
     for (const tabla of ORDEN) {
       const filas = cambios[tabla] ?? [];
@@ -90,32 +90,32 @@ export function procesarSync({ cambios = {}, last_pulled_at = null }) {
       aplicados[tabla] = [];
       for (const fila of filas) {
         if (!fila?.id) continue;
+        await tx.run('SAVEPOINT fila_sync');
         try {
-          upsertStmts[tabla].run(...normalizar(tabla, fila));
+          await tx.run(SQL_UPSERT[tabla], normalizar(tabla, fila));
+          await tx.run('RELEASE SAVEPOINT fila_sync');
           aplicados[tabla].push(fila.id);
           if (tabla === 'ubicaciones_gps') proyectosConUbicacionNueva.add(fila.proyecto_id);
         } catch (err) {
           // FK rota, CHECK violado, código duplicado… se reporta sin tumbar el lote.
+          await tx.run('ROLLBACK TO SAVEPOINT fila_sync');
+          await tx.run('RELEASE SAVEPOINT fila_sync');
           rechazados.push({ tabla, id: fila.id, error: err.message });
         }
       }
     }
-    recalcularUbicacionActual(proyectosConUbicacionNueva);
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+    for (const pid of proyectosConUbicacionNueva) {
+      await tx.run(SQL_UBICACION_ACTUAL, [pid]);
+    }
+  });
 
   // Pull: todo lo modificado en el servidor desde la última sincronización.
   // Se excluye lo posterior a serverTime para no perder escrituras concurrentes.
   const servidor = {};
   for (const tabla of ORDEN) {
     const filas = last_pulled_at
-      ? db.prepare(
-          `SELECT * FROM ${tabla} WHERE updated_at > ? AND updated_at <= ?`
-        ).all(last_pulled_at, serverTime)
-      : db.prepare(`SELECT * FROM ${tabla} WHERE updated_at <= ?`).all(serverTime);
+      ? await q(`SELECT * FROM ${tabla} WHERE updated_at > ? AND updated_at <= ?`, [last_pulled_at, serverTime])
+      : await q(`SELECT * FROM ${tabla} WHERE updated_at <= ?`, [serverTime]);
     if (filas.length) servidor[tabla] = filas;
   }
 

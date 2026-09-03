@@ -65,34 +65,34 @@ beforeEach(() => {
   }
 });
 
-test('aplicar el mismo lote dos veces es idempotente (no duplica)', () => {
+test('aplicar el mismo lote dos veces es idempotente (no duplica)', async () => {
   const c = contrato();
-  procesarSync({ cambios: { contratos: [c] } });
-  procesarSync({ cambios: { contratos: [c] } });
+  await procesarSync({ cambios: { contratos: [c] } });
+  await procesarSync({ cambios: { contratos: [c] } });
   const n = db.prepare('SELECT COUNT(*) n FROM contratos').get().n;
   assert.equal(n, 1);
 });
 
-test('last-write-wins: una versión más vieja no pisa una más nueva', () => {
+test('last-write-wins: una versión más vieja no pisa una más nueva', async () => {
   const c = contrato();
-  procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Nuevo', updated_at: T2 }] } });
-  procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Viejo', updated_at: T1 }] } });
+  await procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Nuevo', updated_at: T2 }] } });
+  await procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Viejo', updated_at: T1 }] } });
   const fila = db.prepare('SELECT nombre FROM contratos WHERE id = ?').get(c.id);
   assert.equal(fila.nombre, 'Nuevo');
 });
 
-test('last-write-wins: una versión más nueva sí actualiza', () => {
+test('last-write-wins: una versión más nueva sí actualiza', async () => {
   const c = contrato();
-  procesarSync({ cambios: { contratos: [c] } });
-  procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Editado', updated_at: T1 }] } });
+  await procesarSync({ cambios: { contratos: [c] } });
+  await procesarSync({ cambios: { contratos: [{ ...c, nombre: 'Editado', updated_at: T1 }] } });
   const fila = db.prepare('SELECT nombre FROM contratos WHERE id = ?').get(c.id);
   assert.equal(fila.nombre, 'Editado');
 });
 
-test('padres e hijos llegan en el mismo lote (orden de FKs)', () => {
+test('padres e hijos llegan en el mismo lote (orden de FKs)', async () => {
   const c = contrato();
   const p = proyecto(c.id);
-  const r = procesarSync({
+  const r = await procesarSync({
     cambios: { proyectos_vivienda: [p], contratos: [c] }, // hijo listado primero a propósito
   });
   assert.deepEqual(r.aplicados.contratos, [c.id]);
@@ -100,32 +100,32 @@ test('padres e hijos llegan en el mismo lote (orden de FKs)', () => {
   assert.equal(r.rechazados.length, 0);
 });
 
-test('FK rota se rechaza con motivo, sin tumbar el resto del lote', () => {
+test('FK rota se rechaza con motivo, sin tumbar el resto del lote', async () => {
   const c = contrato();
   const huerfano = proyecto(crypto.randomUUID()); // contrato inexistente
-  const r = procesarSync({ cambios: { contratos: [c], proyectos_vivienda: [huerfano] } });
+  const r = await procesarSync({ cambios: { contratos: [c], proyectos_vivienda: [huerfano] } });
   assert.deepEqual(r.aplicados.contratos, [c.id]);
   assert.equal(r.rechazados.length, 1);
   assert.equal(r.rechazados[0].id, huerfano.id);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM proyectos_vivienda').get().n, 0);
 });
 
-test('codigo de contrato duplicado se rechaza, no duplica ni revienta', () => {
+test('codigo de contrato duplicado se rechaza, no duplica ni revienta', async () => {
   const c1 = contrato({ codigo: 'CTR-REPETIDO' });
   const c2 = contrato({ codigo: 'CTR-REPETIDO' }); // otro UUID, mismo código
-  const r = procesarSync({ cambios: { contratos: [c1, c2] } });
+  const r = await procesarSync({ cambios: { contratos: [c1, c2] } });
   assert.deepEqual(r.aplicados.contratos, [c1.id]);
   assert.equal(r.rechazados.length, 1);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM contratos').get().n, 1);
 });
 
-test('solo una ubicación queda vigente por proyecto (la de captura más reciente)', () => {
+test('solo una ubicación queda vigente por proyecto (la de captura más reciente)', async () => {
   const c = contrato();
   const p = proyecto(c.id);
   const u1 = ubicacion(p.id, { capturado_at: T1 });
   const u2 = ubicacion(p.id, { capturado_at: T2 });
-  procesarSync({ cambios: { contratos: [c], proyectos_vivienda: [p], ubicaciones_gps: [u1] } });
-  procesarSync({ cambios: { ubicaciones_gps: [u2] } });
+  await procesarSync({ cambios: { contratos: [c], proyectos_vivienda: [p], ubicaciones_gps: [u1] } });
+  await procesarSync({ cambios: { ubicaciones_gps: [u2] } });
   const vigentes = db
     .prepare('SELECT id FROM ubicaciones_gps WHERE proyecto_id = ? AND es_actual = 1')
     .all(p.id);
@@ -133,15 +133,15 @@ test('solo una ubicación queda vigente por proyecto (la de captura más recient
   assert.equal(vigentes[0].id, u2.id);
 });
 
-test('pull incremental: solo devuelve lo posterior a last_pulled_at', () => {
+test('pull incremental: solo devuelve lo posterior a last_pulled_at', async () => {
   const c1 = contrato({ updated_at: T0 });
-  procesarSync({ cambios: { contratos: [c1] } });
-  const r1 = procesarSync({ cambios: {} }); // pull completo
+  await procesarSync({ cambios: { contratos: [c1] } });
+  const r1 = await procesarSync({ cambios: {} }); // pull completo
   assert.equal(r1.servidor.contratos.length, 1);
 
   const c2 = contrato({ updated_at: T2 });
-  procesarSync({ cambios: { contratos: [c2] } });
-  const r2 = procesarSync({ cambios: {}, last_pulled_at: T1 });
+  await procesarSync({ cambios: { contratos: [c2] } });
+  const r2 = await procesarSync({ cambios: {}, last_pulled_at: T1 });
   assert.equal(r2.servidor.contratos.length, 1);
   assert.equal(r2.servidor.contratos[0].id, c2.id);
 });

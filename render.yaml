@@ -1,10 +1,11 @@
 # Blueprint de Render.com: al conectar el repo, Render detecta este archivo y
 # crea el servicio del backend automáticamente (plan gratuito).
 #
-# ADVERTENCIA (plan free): el disco es EFÍMERO. La base SQLite y las fotos se
-# pierden en cada redespliegue o reinicio del servicio. Suficiente para pruebas;
-# para datos reales usar PostgreSQL (Supabase) + almacenamiento de objetos, o
-# un servidor propio. Ver README.md → "Paso a producción".
+# El disco de Render free es EFÍMERO: por eso los datos van a PostgreSQL
+# (DATABASE_URL → Neon/Supabase gratis) y las fotos a Cloudflare R2 (R2_*).
+# Con esas variables configuradas NADA se pierde en reinicios ni despliegues.
+# Sin ellas, el backend usa SQLite y disco local (solo para demos).
+# Guía paso a paso: README.md → "Paso a producción gratis y persistente".
 services:
   - type: web
     name: vivienda-api
@@ -25,3 +26,16 @@ services:
       # verla en el dashboard → Environment → ADMIN_PASSWORD.
       - key: ADMIN_PASSWORD
         generateValue: true
+      # Cadena de conexión de PostgreSQL (Neon o Supabase). El backend crea las
+      # tablas solo. sync:false = se digita una vez en el dashboard de Render.
+      - key: DATABASE_URL
+        sync: false
+      # Cloudflare R2 para las fotos (opcional pero recomendado):
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false

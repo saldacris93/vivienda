@@ -1,5 +1,7 @@
--- DDL de PRODUCCIÓN (PostgreSQL 16 / Supabase).
--- El backend de desarrollo usa SQLite con este mismo esquema adaptado (src/db.js).
+-- DDL de referencia (PostgreSQL 16 / Neon / Supabase).
+-- NOTA: no hace falta ejecutarlo a mano — el backend crea el esquema solo al
+-- arrancar con DATABASE_URL definida (ver src/basedatos.js, versión idempotente
+-- de este mismo DDL más la tabla usuarios).
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TABLE contratos (
