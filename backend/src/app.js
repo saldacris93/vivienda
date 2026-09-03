@@ -4,7 +4,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
-import { q, uno, run, esErrorUnique, FOTOS_DIR } from './basedatos.js';
+import { q, uno, run, esErrorUnique, esPostgres, FOTOS_DIR } from './basedatos.js';
 import { procesarSync } from './sync.js';
 import { r2Activo, subirR2, leerR2 } from './r2.js';
 import { firmarToken, verificarPassword, hashPassword, requiereAuth } from './auth.js';
@@ -12,8 +12,16 @@ import { firmarToken, verificarPassword, hashPassword, requiereAuth } from './au
 export const app = new Hono();
 app.use('*', cors());
 
+// Además de responder "estoy vivo", dice qué almacenamiento está activo:
+// permite verificar de un vistazo que DATABASE_URL y R2_* quedaron bien
+// configuradas (no expone ningún secreto).
 app.get('/api/salud', (c) =>
-  c.json({ ok: true, hora: new Date().toISOString() })
+  c.json({
+    ok: true,
+    hora: new Date().toISOString(),
+    base_datos: esPostgres ? 'postgres (persistente)' : 'sqlite (disco local, efímero en Render)',
+    fotos: r2Activo ? 'r2 (persistente)' : 'disco local (efímero en Render)',
+  })
 );
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
