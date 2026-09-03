@@ -124,6 +124,23 @@ export interface MetaItem {
   valor: string;
 }
 
+/** Zona de mapa descargada para trabajar sin señal. Los tiles viven en el
+ *  caché 'osm-tiles' (el mismo que usa el Service Worker); aquí solo queda el
+ *  registro para listar, estimar espacio y poder borrarlos. */
+export interface ZonaMapa {
+  id?: number;
+  nombre: string;
+  norte: number;
+  sur: number;
+  este: number;
+  oeste: number;
+  z_min: number;
+  z_max: number;
+  tiles: number;
+  bytes: number;
+  creado_at: string;
+}
+
 /** Cambio rechazado por el servidor (FK rota, UNIQUE, CHECK…): sale de la
  *  cola de reintento pero queda visible para el operario, nunca en silencio. */
 export interface ErrorSync {
@@ -145,6 +162,7 @@ export class AppDB extends Dexie {
   outbox!: Table<OutboxItem, number>;
   meta!: Table<MetaItem, string>;
   errores_sync!: Table<ErrorSync, number>;
+  zonas_mapa!: Table<ZonaMapa, number>;
 
   constructor() {
     super('vivienda_db');
@@ -161,6 +179,9 @@ export class AppDB extends Dexie {
     });
     this.version(2).stores({
       errores_sync: '++seq, tabla, entidad_id, created_at',
+    });
+    this.version(3).stores({
+      zonas_mapa: '++id, creado_at',
     });
   }
 }

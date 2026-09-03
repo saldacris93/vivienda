@@ -7,6 +7,7 @@ import ContratoPage from './pages/ContratoPage';
 import ProyectoPage from './pages/ProyectoPage';
 import UsuariosPage from './pages/UsuariosPage';
 import SupervisionPage from './pages/SupervisionPage';
+import MapasPage from './pages/MapasPage';
 import { getSesion, cerrarSesion, type Sesion } from './lib/auth';
 import { onSyncEstado, sincronizar } from './lib/sync';
 
@@ -45,6 +46,9 @@ export default function App() {
         <Link to="/">🏠 Vivienda</Link>
         <span className="titulo" />
         <SyncBadge />
+        <Link to="/mapas" className="chip-sync" title="Mapas sin conexión">
+          🗺️
+        </Link>
         {sesion.rol === 'admin' && (
           <>
             <Link to="/supervision" className="chip-sync" title="Panel de supervisión">
@@ -66,6 +70,7 @@ export default function App() {
           <Route path="/proyectos/:proyectoId" element={<ProyectoPage />} />
           <Route path="/usuarios" element={<UsuariosPage />} />
           <Route path="/supervision" element={<SupervisionPage />} />
+          <Route path="/mapas" element={<MapasPage />} />
         </Routes>
       </main>
       {vencida && (
