@@ -48,6 +48,7 @@ Para producción del frontend: `npm run build` genera `frontend/dist/` con el Se
 - **Sin duplicados**: los UUID se generan en el dispositivo y el servidor hace upserts idempotentes (`ON CONFLICT (id) DO UPDATE ... WHERE excluded.updated_at > actual`). Reintentar jamás duplica. Si editas un registro mientras un lote está en vuelo, la edición se conserva en cola y viaja en el siguiente ciclo.
 - **Nada se pierde en silencio**: los cambios que el servidor rechaza (código duplicado, referencias rotas) quedan registrados y el indicador muestra "N rechazados"; también avisa si el reloj del dispositivo está desfasado más de 5 minutos respecto al servidor.
 - **GPS sin internet**: la captura usa el chip GPS del teléfono (satelital). Se guarda historial: la captura original y cada ajuste manual del marcador en el mapa (Leaflet + OpenStreetMap, sin API de pago). Los tiles de zonas visitadas quedan cacheados.
+- **Panel de supervisión** (solo administradores, 📊 en la barra): mapa general con todas las viviendas coloreadas por estado, filtros por contrato y estado, informe por contrato con avance promedio y **exportación a Excel** (.xlsx generado en el dispositivo, sin dependencias). Trabaja sobre los datos sincronizados, así que también sirve sin señal.
 - **Fotos económicas**: se comprimen en el navegador a WebP (~250 KB máx., 1600 px) antes de guardarse; se suben en cola después de los datos estructurados.
 
 ## Usuarios y seguridad
@@ -125,8 +126,6 @@ La app queda en `https://<usuario>.github.io/<repo>/`, instalable en el teléfon
 
 ## Pendientes conocidos (fuera del MVP)
 
-- Autenticación de operarios (JWT o Supabase Auth) — hoy la API es abierta.
 - Adaptador PostgreSQL del backend (el SQL ya es compatible en un ~95%).
 - Subida a R2 real con URLs prefirmadas (hoy las fotos van al disco del backend).
-- Panel de supervisión (mapa general de proyectos, informes por contrato, export a Excel).
 - Pre-descarga de tiles del municipio para zonas nunca visitadas (plugin leaflet.offline).

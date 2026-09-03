@@ -266,6 +266,36 @@ button.boton:disabled { opacity: 0.55; cursor: default; transform: none; }
   margin: 0.6rem 0;
 }
 
+/* ─── Panel de supervisión ─── */
+.mapa-general { height: 380px; }
+
+.tabla-scroll { overflow-x: auto; margin-top: 0.6rem; }
+.tabla-informe {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  min-width: 560px;
+}
+.tabla-informe th {
+  text-align: left;
+  color: var(--texto-suave);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 2px solid var(--borde);
+  white-space: nowrap;
+}
+.tabla-informe td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+.tabla-informe tr:last-child td { border-bottom: none; }
+.tabla-informe a { color: var(--verde); font-weight: 700; text-decoration: none; }
+.tabla-informe a:hover { text-decoration: underline; }
+.tabla-informe .estado { font-size: 0.62rem; }
+
 /* ─── Galería y fotos ─── */
 .galeria {
   display: grid;

@@ -6,6 +6,7 @@ import ContratosPage from './pages/ContratosPage';
 import ContratoPage from './pages/ContratoPage';
 import ProyectoPage from './pages/ProyectoPage';
 import UsuariosPage from './pages/UsuariosPage';
+import SupervisionPage from './pages/SupervisionPage';
 import { getSesion, cerrarSesion, type Sesion } from './lib/auth';
 import { onSyncEstado, sincronizar } from './lib/sync';
 
@@ -45,9 +46,14 @@ export default function App() {
         <span className="titulo" />
         <SyncBadge />
         {sesion.rol === 'admin' && (
-          <Link to="/usuarios" className="chip-sync" title="Gestión de usuarios">
-            👥
-          </Link>
+          <>
+            <Link to="/supervision" className="chip-sync" title="Panel de supervisión">
+              📊
+            </Link>
+            <Link to="/usuarios" className="chip-sync" title="Gestión de usuarios">
+              👥
+            </Link>
+          </>
         )}
         <button className="chip-sync" onClick={salir} title={`${sesion.nombre} — cerrar sesión`}>
           ⎋ {sesion.usuario}
@@ -59,6 +65,7 @@ export default function App() {
           <Route path="/contratos/:contratoId" element={<ContratoPage />} />
           <Route path="/proyectos/:proyectoId" element={<ProyectoPage />} />
           <Route path="/usuarios" element={<UsuariosPage />} />
+          <Route path="/supervision" element={<SupervisionPage />} />
         </Routes>
       </main>
       {vencida && (
